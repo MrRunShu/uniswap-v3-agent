@@ -1,122 +1,194 @@
-# Project Starter
+# Uniswap v3 Execution Agent  
+### (ElizaOS-Based Execution Layer for Master Project)
 
-This is the starter template for ElizaOS projects.
+## 1. Overview
 
-## Features
+This repository contains the execution-layer agent developed as part of my Master Project.
 
-- Pre-configured project structure for ElizaOS development
-- Comprehensive testing setup with component and e2e tests
-- Default character configuration with plugin integration
-- Example service, action, and provider implementations
-- TypeScript configuration for optimal developer experience
-- Built-in documentation and examples
+Its purpose is to provide a controlled, validated, and auditable interface for executing Uniswap v3 on-chain actions.
 
-## Getting Started
+This repository is not used for reinforcement learning (RL) training.  
+It serves strictly as the execution bridge between high-level strategy logic (e.g., RL-based liquidity provision strategies) and blockchain interaction.
 
-```bash
-# Create a new project
-elizaos create --type project my-project
-# Dependencies are automatically installed and built
+The overall system separates:
 
-# Navigate to the project directory
-cd my-project
+- Decision Layer – Strategy logic (external to this repository)
+- Execution Layer – Safe and structured on-chain interaction (this repository)
 
-# Start development immediately
-elizaos dev
-```
+---
 
-## Development
+## 2. Architectural Principles
 
-```bash
-# Start development with hot-reloading (recommended)
-elizaos dev
+The execution layer is designed around three core principles:
 
-# OR start without hot-reloading
-elizaos start
-# Note: When using 'start', you need to rebuild after changes:
-# bun run build
+- Constrained Action Surface  
+  Only whitelisted actions can be invoked.
 
-# Test the project
-elizaos test
-```
+- Strict Validation Boundary  
+  All model-generated inputs are normalized and verified before execution.
 
-## Testing
+- Centralized Runtime Ownership  
+  Provider and signer construction is restricted to a single runtime boundary.
 
-ElizaOS employs a dual testing strategy:
+---
 
-1. **Component Tests** (`src/__tests__/*.test.ts`)
+## 3. Layered Architecture
 
-   - Run with Bun's native test runner
-   - Fast, isolated tests using mocks
-   - Perfect for TDD and component logic
+The system follows a strict layered model:
 
-2. **E2E Tests** (`src/__tests__/e2e/*.e2e.ts`)
-   - Run with ElizaOS custom test runner
-   - Real runtime with actual database (PGLite)
-   - Test complete user scenarios
+Action → Validate → Service → Execution → Runtime
 
-### Test Structure
+### 3.1 Action Layer
 
-```
-src/
-  __tests__/              # All tests live inside src
-    *.test.ts            # Component tests (use Bun test runner)
-    e2e/                 # E2E tests (use ElizaOS test runner)
-      project-starter.e2e.ts  # E2E test suite
-      README.md          # E2E testing documentation
-  index.ts               # Export tests here: tests: [ProjectStarterTestSuite]
-```
+- Defines callable tools exposed to ElizaOS
+- Handles routing and structured response formatting
+- Does not access blockchain resources directly
 
-### Running Tests
+### 3.2 Validation Layer (validate.ts)
 
-- `elizaos test` - Run all tests (component + e2e)
-- `elizaos test component` - Run only component tests
-- `elizaos test e2e` - Run only E2E tests
+- Schema validation
+- Address and numeric bounds checking
+- Slippage and safety constraints
+- Type normalization (string → number / BigInt)
 
-### Writing Tests
+No execution module receives unvalidated input.
 
-Component tests use bun:test:
+### 3.3 Service Layer
 
-```typescript
-// Unit test example (__tests__/config.test.ts)
-describe('Configuration', () => {
-  it('should load configuration correctly', () => {
-    expect(config.debug).toBeDefined();
-  });
-});
+- Orchestration logic
+- Multi-step flows:
+  - Quote
+  - Constraint checks
+  - Parameter assembly
+  - Execution delegation
 
-// Integration test example (__tests__/integration.test.ts)
-describe('Integration: Plugin with Character', () => {
-  it('should initialize character with plugins', async () => {
-    // Test interactions between components
-  });
-});
-```
+### 3.4 Execution Layer
 
-E2E tests use ElizaOS test interface:
+- Pure smart contract interaction
+- Receives (provider/signer, network, params)
+- No direct environment access
 
-```typescript
-// E2E test example (e2e/project.test.ts)
-export class ProjectTestSuite implements TestSuite {
-  name = 'project_test_suite';
-  tests = [
-    {
-      name: 'project_initialization',
-      fn: async (runtime) => {
-        // Test project in a real runtime
-      },
-    },
-  ];
-}
+### 3.5 Runtime Layer (runtime.ts)
 
-export default new ProjectTestSuite();
-```
+- Sole environment boundary
+- Provider/signer construction
+- Read/write context separation
+- Network resolution
 
-The test utilities in `__tests__/utils/` provide helper functions to simplify writing tests.
+---
 
-## Configuration
+## 4. Execution Flow
 
-Customize your project by modifying:
+High-level transaction pipeline:
 
-- `src/index.ts` - Main entry point
-- `src/character.ts` - Character definition
+User  
+↓  
+ElizaOS Agent  
+↓  
+Action Routing  
+↓  
+Validation  
+↓  
+Service Orchestration  
+↓  
+Runtime (getWriteCtx)  
+↓  
+Blockchain Transaction  
+↑  
+Transaction Receipt  
+↓  
+Structured ActionResult  
+
+All inputs are validated before any transaction is constructed.
+
+---
+
+## 5. Implementation Status
+
+### Implemented
+
+- Action registration and routing
+- Validation boundary
+- Runtime abstraction with read/write separation
+- Diagnostic / health-check actions
+- Initial Uniswap interaction modules
+
+### In Progress
+
+- Full Uniswap v3 position lifecycle:
+  - Mint
+  - Increase liquidity
+  - Decrease liquidity
+  - Collect fees
+- Extended execution safeguards:
+  - Slippage enforcement
+  - Pre-trade validation
+  - Error recovery mechanisms
+
+---
+
+## 6. Repository Structure
+
+src/  
+ ├── actions/       # ElizaOS actions  
+ ├── services/      # Orchestration logic  
+ ├── execution/     # Contract interaction modules  
+ ├── validate.ts    # Input validation boundary  
+ ├── runtime.ts     # Provider/signer boundary  
+ └── index.ts  
+
+hardhat/            # Contract configuration and testing  
+
+---
+
+## 7. Setup
+
+Install dependencies:
+
+pnpm install
+
+Configure environment variables by creating a `.env` file:
+
+ETH_RPC_URL=  
+PRIVATE_KEY=  
+NETWORK=  
+
+Do not commit `.env`.
+
+---
+
+## 8. Development
+
+Start development mode:
+
+pnpm dev
+
+Run tests:
+
+pnpm test
+
+---
+
+## 9. Security Notice
+
+This project interacts with real blockchain networks.
+
+- Never commit private keys  
+- Never expose RPC credentials  
+- Use testnets during development  
+- Do not deploy significant capital without independent security review  
+
+---
+
+## 10. Project Context
+
+This repository corresponds to the execution-layer implementation described in the Master Project documentation.
+
+The primary contribution of this module is the architectural boundary design that ensures:
+
+- Controlled tool invocation  
+- Strong validation guarantees  
+- Explicit runtime ownership  
+- Safe incremental expansion of action coverage  
+
+Research and engineering experimentation only.
